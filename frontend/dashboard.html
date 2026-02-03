@@ -1,0 +1,74 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Tasks Dashboard</title>
+    <style>
+      body{font-family:Arial,Helvetica,sans-serif;padding:20px}
+      .task{border:1px solid #ddd;padding:8px;margin:8px 0}
+    </style>
+  </head>
+  <body>
+    <button id="logout">Logout</button>
+    <h2 id="who">Profile</h2>
+
+    <h3>Create Task</h3>
+    <form id="taskForm">
+      <input id="title" placeholder="Title" required />
+      <input id="description" placeholder="Description" />
+      <button type="submit">Add Task</button>
+    </form>
+
+    <h3>Tasks</h3>
+    <div id="tasks"></div>
+
+    <script>
+      const API = 'http://localhost:4000';
+      const token = localStorage.getItem('token');
+      if (!token) location = 'index.html';
+
+      async function api(path, opts={}){
+        opts.headers = opts.headers || {};
+        opts.headers['Authorization'] = 'Bearer '+token;
+        opts.headers['Content-Type'] = opts.headers['Content-Type'] || 'application/json';
+        const res = await fetch(API+path, opts);
+        return res;
+      }
+
+      document.getElementById('logout').addEventListener('click', ()=>{ localStorage.removeItem('token'); location='index.html'; });
+
+      async function loadProfile(){
+        const res = await api('/profile');
+        if (!res.ok){ alert('Session expired'); localStorage.removeItem('token'); location='index.html'; return; }
+        const profile = await res.json();
+        document.getElementById('who').innerText = `Hello, ${profile.username}`;
+      }
+
+      async function loadTasks(){
+        const res = await api('/tasks');
+        const tasks = await res.json();
+        const el = document.getElementById('tasks'); el.innerHTML='';
+        tasks.forEach(t=>{
+          const d = document.createElement('div'); d.className='task';
+          d.innerHTML = `<strong>${t.title}</strong> <button data-id="${t.id}" class="del">Delete</button><br>${t.description||''}`;
+          el.appendChild(d);
+        });
+        document.querySelectorAll('.del').forEach(btn=>btn.addEventListener('click',async e=>{
+          const id = e.target.dataset.id; await api('/tasks/'+id,{method:'DELETE'}); loadTasks();
+        }));
+      }
+
+      document.getElementById('taskForm').addEventListener('submit', async e=>{
+        e.preventDefault();
+        const title = document.getElementById('title').value;
+        const description = document.getElementById('description').value;
+        await api('/tasks',{method:'POST',body:JSON.stringify({title,description})});
+        document.getElementById('title').value=''; document.getElementById('description').value='';
+        loadTasks();
+      });
+
+      loadProfile(); loadTasks();
+    </script>
+  </body>
+</html>
